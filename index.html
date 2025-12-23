@@ -1,0 +1,455 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Employee Attendance & Billing — Single-file Demo</title>
+  <style>
+    /* ---------------------------------------------------------------------------
+       Employee Attendance Mini App — single-file styles
+       --------------------------------------------------------------------------- */
+    :root{
+      --bg: #f5f7fb; --primary-500:#2563eb; --accent-1:#3b82f6; --accent-2:#06b6d4;
+      --muted:#64748b; --border:#e6eef8; --soft-border:#eef2ff; --danger:#ef4444;
+      --radius:8px; --max-width:1100px; --page-padding:18px; --shadow:0 6px 18px rgba(16,24,40,0.06);
+      --font-sans: Inter, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    }
+    *{box-sizing:border-box}
+    html,body{height:100%;margin:0;background:var(--bg);color:#111827;font-family:var(--font-sans);-webkit-font-smoothing:antialiased}
+    header{background:linear-gradient(90deg,var(--accent-1),var(--accent-2));color:#fff;padding:14px 18px;display:flex;align-items:center;justify-content:space-between}
+    header h1{margin:0;font-size:18px;font-weight:600} header .small{font-size:13px;opacity:.95}
+    .container{max-width:var(--max-width);margin:22px auto;padding:18px;background:linear-gradient(180deg,#fff,#fbfdff);border-radius:12px;box-shadow:var(--shadow)}
+    .nav{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px}
+    .nav button{padding:8px 12px;border-radius:10px;border:1px solid var(--border);background:#f8fafc;color:#0f172a}
+    .nav button.active{background:#e6f0ff;border-color:#a5d8ff}
+    .hidden{display:none!important}
+    .col{display:flex;gap:18px;align-items:flex-start}
+    .card{background:linear-gradient(180deg,#fff,#fbfdff);padding:14px;border-radius:10px;border:1px solid var(--border);margin-bottom:16px}
+    form{display:flex;flex-direction:column;gap:10px;max-width:520px}
+    label{font-size:13px;color:#334155}
+    input,textarea,select{padding:10px;border-radius:8px;border:1px solid var(--border);background:#fff;font-size:14px;width:100%}
+    button.primary{background:var(--primary-500);color:#fff;border:none;padding:10px 14px;border-radius:8px}
+    .small-btn{padding:6px 8px;border-radius:6px;border:1px solid var(--border);background:#fff}
+    .danger{background:var(--danger);color:#fff;border:none;padding:6px 10px;border-radius:6px}
+    .muted{color:var(--muted);font-size:13px}
+    .stat{display:flex;gap:12px;align-items:center;padding:10px;border-radius:10px;border:1px dashed var(--border)}
+    table{width:100%;border-collapse:collapse}
+    th,td{padding:8px 10px;border-bottom:1px solid var(--soft-border);text-align:left;vertical-align:middle;font-size:14px}
+    th{background:#f8fbff;position:sticky;top:0;z-index:1}
+    .thumb{width:56px;height:56px;object-fit:cover;border-radius:6px;border:1px solid var(--border)}
+    video,canvas{border-radius:var(--radius);border:1px solid var(--border);background:#000;display:block}
+    footer{text-align:center;padding:12px;margin-top:12px;font-size:13px;color:var(--muted)}
+    @media (max-width:880px){.col{flex-direction:column;gap:12px}.container{margin:12px;padding:12px}.card{padding:12px}}
+    /* focus for accessibility */
+    button:focus,input:focus,select:focus,textarea:focus{outline:3px solid rgba(37,99,235,.12);outline-offset:2px}
+  </style>
+</head>
+<body>
+  <header>
+    <div>
+      <h1>Attendance & Billing — Mini App</h1>
+      <div class="small">HTML + CSS + JavaScript (local demo)</div>
+    </div>
+    <div id="currentUserDisplay" class="small"></div>
+  </header>
+
+  <main class="container">
+    <div class="nav" id="nav">
+      <button type="button" data-view="login" class="active">Login</button>
+      <button type="button" data-view="attendance">Attendance</button>
+      <button type="button" data-view="dashboard">Admin Dashboard</button>
+      <button type="button" data-view="billing">Billing</button>
+    </div>
+
+    <!-- 1. Login -->
+    <section id="view-login" class="card">
+      <h3>Login</h3>
+      <p class="muted">Use demo credentials for quick test.</p>
+      <ul>
+        <li><strong>Admin:</strong> admin@demo.com / admin123</li>
+        <li><strong>Employee:</strong> emp1@demo.com / emp123</li>
+      </ul>
+      <form id="loginForm">
+        <label for="email">Email or Mobile</label>
+        <input id="email" type="text" placeholder="email or mobile" required />
+        <label for="password">Password</label>
+        <input id="password" type="password" placeholder="password" required />
+        <div style="display:flex;gap:8px;align-items:center">
+          <button class="primary" type="submit">Login</button>
+          <button type="button" class="small-btn" id="logoutBtn">Reset Session</button>
+        </div>
+        <div id="loginMsg" class="muted"></div>
+      </form>
+    </section>
+
+    <!-- 2. Attendance -->
+    <section id="view-attendance" class="card hidden">
+      <h3>Mark Attendance (Employee)</h3>
+      <div class="muted">Camera will open; take a live photo to check-in. Photo and timestamp saved locally.</div>
+      <div style="margin-top:12px" id="attendanceArea">
+        <div id="notLoggedInNotice" class="muted">Please login as an Employee to mark attendance.</div>
+
+        <div id="cameraUI" class="hidden">
+          <div class="col">
+            <div>
+              <video id="video" autoplay playsinline width="320" height="240" aria-label="Camera preview"></video>
+              <canvas id="canvas" width="320" height="240" class="hidden" aria-hidden="true"></canvas>
+              <div style="display:flex;gap:8px;margin-top:8px">
+                <button id="captureBtn" class="primary" type="button">Capture & Mark Attendance</button>
+                <button id="toggleCamBtn" class="small-btn" type="button">Start Camera</button>
+              </div>
+            </div>
+            <div style="min-width:260px">
+              <div style="margin-bottom:8px">
+                <label>Employee</label>
+                <input id="empName" type="text" readonly />
+              </div>
+              <div class="stat">
+                <div>
+                  <div class="muted">Last Check-in</div>
+                  <div id="lastCheckin">—</div>
+                </div>
+                <div class="right muted">Records stored locally</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <hr style="margin:14px 0">
+      <h4>My Attendance Records</h4>
+      <div id="myRecordsContainer" style="max-height:300px;overflow:auto"></div>
+    </section>
+
+    <!-- 3. Admin Dashboard -->
+    <section id="view-dashboard" class="card hidden">
+      <h3>Admin — Attendance Dashboard</h3>
+      <div class="toolbar" style="display:flex;gap:8px;align-items:center;margin-bottom:12px">
+        <div><label>Filter by Date</label><input id="filterDate" type="date" /></div>
+        <div><label>Filter by Employee</label><input id="filterEmp" type="text" placeholder="email or name" /></div>
+        <button id="applyFilter" class="small-btn" type="button">Apply</button>
+        <button id="clearFilter" class="small-btn" type="button">Clear</button>
+        <div class="right">
+          <button id="exportBtn" class="small-btn" type="button">Export JSON</button>
+          <button id="clearAllBtn" class="danger" type="button">Clear All Records</button>
+        </div>
+      </div>
+
+      <!-- Admin: Manage Users -->
+      <div id="manageUsers" style="margin:12px 0;padding:12px;border:1px dashed var(--border);border-radius:8px;background:#fbfdff">
+        <h4 style="margin:0 0 8px 0">Manage Employees / Users</h4>
+        <form id="addUserForm" style="display:flex;gap:8px;flex-wrap:wrap;align-items:end">
+          <div style="min-width:180px"><label>Name</label><input id="newUserName" type="text" /></div>
+          <div style="min-width:220px"><label>Email</label><input id="newUserEmail" type="email" /></div>
+          <div style="min-width:150px"><label>Password</label><input id="newUserPass" type="password" /></div>
+          <div style="min-width:140px"><label>Role</label><select id="newUserRole"><option value="employee">Employee</option><option value="admin">Admin</option></select></div>
+          <div><button class="small-btn" id="addUserBtn" type="button">Add User</button></div>
+        </form>
+        <div style="margin-top:12px">
+          <h5 style="margin:6px 0">Existing Users</h5>
+          <div style="max-height:220px;overflow:auto">
+            <table id="usersTable"><thead><tr><th>Name</th><th>Email</th><th>Role</th><th>Actions</th></tr></thead><tbody></tbody></table>
+          </div>
+        </div>
+      </div>
+
+      <div style="overflow:auto;max-height:320px">
+        <table id="attendanceTable">
+          <thead><tr><th>Employee</th><th>Date</th><th>Time</th><th>Photo</th><th>Status</th></tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- 4. Billing -->
+    <section id="view-billing" class="card hidden">
+      <h3>Billing / Accounts</h3>
+      <div class="col" style="align-items:flex-start">
+        <div style="flex:1">
+          <form id="billingForm">
+            <label>Type</label>
+            <select id="billType"><option value="expense">Expense</option><option value="income">Income</option></select>
+            <label>Date</label>
+            <input id="billDate" type="date" required />
+            <label>Amount</label>
+            <input id="billAmount" type="number" step="0.01" required />
+            <label>Description / Party</label>
+            <input id="billDesc" type="text" />
+            <div style="margin-top:8px"><button class="primary" id="addBillBtn" type="button">Add Entry</button> <button class="small-btn" id="clearBillsBtn" type="button">Clear Entries</button></div>
+          </form>
+        </div>
+        <div style="flex:1">
+          <div style="display:flex;gap:8px;margin-bottom:8px">
+            <div class="stat"><div><div class="muted">Total Today</div><div id="totalToday">0</div></div></div>
+            <div class="stat"><div><div class="muted">Total This Month</div><div id="totalMonth">0</div></div></div>
+          </div>
+          <div style="max-height:320px;overflow:auto">
+            <table id="billingTable"><thead><tr><th>Date</th><th>Type</th><th>Amount</th><th>Description</th></tr></thead><tbody></tbody></table>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <footer>Demo app — photos saved as base64 in localStorage. For interview submission include screenshots and a short walkthrough video.</footer>
+  </main>
+
+  <script>
+  /**************************************************************************
+   * Single-file app.js (Login, Users, Camera Attendance, Admin table, Billing)
+   **************************************************************************/
+
+  // Demo users (initial seed)
+  const DEMO_USERS = [
+    { email: 'admin@demo.com', password: 'admin123', name: 'Administrator', role: 'admin' },
+    { email: 'emp1@demo.com', password: 'emp123', name: 'Employee One', role: 'employee' }
+  ];
+
+  // Short helpers
+  const qs = s => document.querySelector(s);
+  const qsa = s => document.querySelectorAll(s);
+  const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2,6);
+
+  // Elements (login)
+  const navButtons = [...qsa('#nav button')];
+  const views = { login: qs('#view-login'), attendance: qs('#view-attendance'), dashboard: qs('#view-dashboard'), billing: qs('#view-billing') };
+  const currentUserDisplay = qs('#currentUserDisplay');
+  const loginForm = qs('#loginForm'), emailInput = qs('#email'), passInput = qs('#password'), loginMsg = qs('#loginMsg'), logoutBtn = qs('#logoutBtn');
+
+  // Attendance elements
+  const notLoggedInNotice = qs('#notLoggedInNotice'), cameraUI = qs('#cameraUI'), video = qs('#video'), canvas = qs('#canvas');
+  const captureBtn = qs('#captureBtn'), toggleCamBtn = qs('#toggleCamBtn'), empNameInput = qs('#empName'), lastCheckin = qs('#lastCheckin'), myRecordsContainer = qs('#myRecordsContainer');
+
+  // Admin elements
+  const attendanceTableBody = qs('#attendanceTable tbody'), filterDate = qs('#filterDate'), filterEmp = qs('#filterEmp');
+  const applyFilter = qs('#applyFilter'), clearFilter = qs('#clearFilter'), exportBtn = qs('#exportBtn'), clearAllBtn = qs('#clearAllBtn');
+
+  // User management elements
+  const manageUsersDiv = qs('#manageUsers'), addUserForm = qs('#addUserForm'), newUserName = qs('#newUserName');
+  const newUserEmail = qs('#newUserEmail'), newUserPass = qs('#newUserPass'), newUserRole = qs('#newUserRole'), addUserBtn = qs('#addUserBtn');
+  const usersTableBody = qs('#usersTable tbody');
+
+  // Billing elements
+  const billDate = qs('#billDate'), billAmount = qs('#billAmount'), billDesc = qs('#billDesc'), billType = qs('#billType');
+  const addBillBtn = qs('#addBillBtn'), billingTableBody = qs('#billingTable tbody'), totalTodayEl = qs('#totalToday'), totalMonthEl = qs('#totalMonth'), clearBillsBtn = qs('#clearBillsBtn');
+
+  // Camera state
+  let stream = null, cameraActive = false;
+
+  /* ---------------------------
+     Storage helpers (localStorage)
+     --------------------------- */
+  function getCurrentUser(){ try { return JSON.parse(localStorage.getItem('currentUser')||'null'); } catch(e){ return null; } }
+  function setCurrentUser(u){ localStorage.setItem('currentUser', JSON.stringify(u)); renderCurrentUser(); }
+  function clearCurrentUser(){ localStorage.removeItem('currentUser'); renderCurrentUser(); }
+
+  function getAttendance(){ try { return JSON.parse(localStorage.getItem('attendanceRecords')||'[]'); } catch(e){ return []; } }
+  function saveAttendance(a){ localStorage.setItem('attendanceRecords', JSON.stringify(a)); }
+
+  function getBilling(){ try { return JSON.parse(localStorage.getItem('billingRecords')||'[]'); } catch(e){ return []; } }
+  function saveBilling(a){ localStorage.setItem('billingRecords', JSON.stringify(a)); }
+
+  function getUsers(){ try { return JSON.parse(localStorage.getItem('users')||'null'); } catch(e){ return null; } }
+  function saveUsers(u){ localStorage.setItem('users', JSON.stringify(u)); }
+
+  // seed users if none exist
+  function seedUsersIfNeeded(){
+    if(!getUsers()){
+      const s = DEMO_USERS.map(x => ({ email:x.email, password:x.password, name:x.name, role:x.role }));
+      saveUsers(s);
+    }
+  }
+
+  /* ---------------------------
+     Router / show view
+     --------------------------- */
+  navButtons.forEach(b => b.addEventListener('click', ()=> showView(b.dataset.view)));
+
+  function showView(viewKey){
+    navButtons.forEach(b => b.classList.toggle('active', b.dataset.view===viewKey));
+    Object.entries(views).forEach(([k,el]) => el.classList.toggle('hidden', k!==viewKey));
+    const u = getCurrentUser();
+    if(viewKey==='dashboard' && (!u || u.role!=='admin')) { alert('Admin access required.'); showView('login'); return; }
+    if(viewKey==='attendance' && (!u || (u.role!=='employee' && u.role!=='admin'))) { /* no-op: UI toggles later */ }
+    if(viewKey==='attendance') initAttendanceView();
+    if(viewKey==='dashboard') renderAttendanceTable();
+    if(viewKey==='billing') renderBillingTable();
+  }
+
+  /* ---------------------------
+     Render current user
+     --------------------------- */
+  function renderCurrentUser(){
+    const u = getCurrentUser();
+    if(u){ currentUserDisplay.textContent = `${u.name} — ${u.role.toUpperCase()}`; empNameInput.value = `${u.name} (${u.email})`; }
+    else { currentUserDisplay.textContent = ''; empNameInput.value = ''; }
+    loginMsg.textContent = u ? `Logged in as ${u.email} (${u.role})` : '';
+    // show/hide manage users panel for admin
+    if(manageUsersDiv) manageUsersDiv.style.display = (u && u.role==='admin') ? 'block' : 'none';
+  }
+
+  /* ---------------------------
+     Login handling (uses local users)
+     --------------------------- */
+  loginForm.addEventListener('submit', e => {
+    e.preventDefault();
+    const input = emailInput.value.trim().toLowerCase();
+    const pass = passInput.value;
+    const users = getUsers() || [];
+    const found = users.find(u => (u.email===input) && u.password===pass);
+    if(!found){ loginMsg.textContent = 'Invalid credentials.'; loginMsg.style.color='red'; return; }
+    setCurrentUser({ email: found.email, name: found.name, role: found.role });
+    loginMsg.textContent = 'Login successful.'; loginMsg.style.color='green';
+    showView(found.role==='admin' ? 'dashboard' : 'attendance');
+  });
+
+  logoutBtn.addEventListener('click', ()=> {
+    if(confirm('Clear session and logout?')){ clearCurrentUser(); saveAttendance([]); saveBilling([]); alert('Session and local data cleared.'); showView('login'); }
+  });
+
+  /* ---------------------------
+     User management (admin)
+     --------------------------- */
+  function renderUsersList(){
+    const users = getUsers() || [];
+    if(users.length===0){ usersTableBody.innerHTML = '<tr><td colspan="4" class="muted">No users</td></tr>'; return; }
+    usersTableBody.innerHTML = users.map(u => `
+      <tr>
+        <td>${escapeHtml(u.name)}</td>
+        <td>${escapeHtml(u.email)}</td>
+        <td>${escapeHtml(u.role)}</td>
+        <td><button class="small-btn" data-action="delete" data-email="${encodeURIComponent(u.email)}">Delete</button></td>
+      </tr>
+    `).join('');
+  }
+  addUserBtn.addEventListener('click', ()=> {
+    const name = newUserName.value.trim(), email = (newUserEmail.value||'').trim().toLowerCase(), pass = newUserPass.value, role = newUserRole.value;
+    if(!name || !email || !pass){ alert('Name, email and password required'); return; }
+    const users = getUsers() || [];
+    if(users.some(u => u.email === email)){ alert('User already exists'); return; }
+    users.push({ name, email, password: pass, role });
+    saveUsers(users); newUserName.value=''; newUserEmail.value=''; newUserPass.value=''; newUserRole.value='employee';
+    renderUsersList(); alert('User added');
+  });
+  usersTableBody.addEventListener('click', e => {
+    const btn = e.target.closest('button[data-action="delete"]'); if(!btn) return;
+    const email = decodeURIComponent(btn.dataset.email);
+    if(!confirm(`Delete ${email}?`)) return;
+    let users = getUsers() || []; users = users.filter(u => u.email !== email); saveUsers(users); renderUsersList(); alert('Deleted');
+  });
+
+  /* ---------------------------
+     Camera & attendance
+     --------------------------- */
+  async function startCamera(){
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "user" }, audio: false });
+      video.srcObject = stream; cameraActive = true; toggleCamBtn.textContent = 'Stop Camera';
+    } catch(err){ cameraActive = false; alert('Camera access denied or unavailable'); console.error(err); }
+  }
+  function stopCamera(){ if(stream){ stream.getTracks().forEach(t => t.stop()); stream = null; } cameraActive=false; toggleCamBtn.textContent = 'Start Camera'; }
+  toggleCamBtn.addEventListener('click', ()=> cameraActive ? stopCamera() : startCamera());
+
+  captureBtn.addEventListener('click', ()=> {
+    const user = getCurrentUser();
+    if(!user || user.role !== 'employee'){ alert('Only employee can mark attendance'); return; }
+    if(!cameraActive){ alert('Start camera first'); return; }
+    const w = video.videoWidth || 320, h = video.videoHeight || 240;
+    canvas.width = w; canvas.height = h;
+    const ctx = canvas.getContext('2d'); ctx.drawImage(video,0,0,w,h);
+    const dataUrl = canvas.toDataURL('image/png');
+    const now = new Date(); const dateStr = now.toLocaleDateString(), timeStr = now.toLocaleTimeString();
+    const rec = { id: uid(), email: user.email, name: user.name, dateStr, timeStr, timestamp: now.toISOString(), photoBase64: dataUrl, status:'Present' };
+    const records = getAttendance(); records.push(rec); saveAttendance(records);
+    alert('Attendance marked'); renderMyRecords(); renderAttendanceTable(); lastCheckin.textContent = `${dateStr} ${timeStr}`;
+  });
+
+  function initAttendanceView(){
+    const u = getCurrentUser();
+    if(u && (u.role==='employee' || u.role==='admin')){ cameraUI.classList.remove('hidden'); notLoggedInNotice.style.display='none'; if(u.role==='employee') startCamera(); empNameInput.value = `${u.name} (${u.email})`; }
+    else { cameraUI.classList.add('hidden'); notLoggedInNotice.style.display='block'; empNameInput.value=''; }
+    renderMyRecords();
+  }
+
+  function renderMyRecords(){
+    const user = getCurrentUser();
+    const arr = getAttendance().filter(r => user ? r.email===user.email : false).sort((a,b)=>new Date(b.timestamp)-new Date(a.timestamp));
+    if(arr.length===0){ myRecordsContainer.innerHTML = '<div class="muted">No attendance yet.</div>'; lastCheckin.textContent='—'; return; }
+    lastCheckin.textContent = `${arr[0].dateStr} ${arr[0].timeStr}`;
+    myRecordsContainer.innerHTML = arr.map(r => `
+      <div style="display:flex;gap:8px;align-items:center;padding:8px;border-radius:8px;border:1px solid var(--border);margin-bottom:8px">
+        <img src="${r.photoBase64}" class="thumb" alt="photo" />
+        <div><div><strong>${r.name}</strong> — <span class="muted">${r.email}</span></div><div class="muted">${r.dateStr} ${r.timeStr} — ${r.status}</div></div>
+      </div>
+    `).join('');
+  }
+
+  /* ---------------------------
+     Admin: attendance table & filters
+     --------------------------- */
+  function renderAttendanceTable(){
+    const u = getCurrentUser(); if(!u || u.role!=='admin'){ attendanceTableBody.innerHTML = '<tr><td colspan="5" class="muted">Admin login required.</td></tr>'; return; }
+    const all = getAttendance().slice().sort((a,b)=> new Date(b.timestamp)-new Date(a.timestamp));
+    const fd = filterDate.value, fe = (filterEmp.value||'').trim().toLowerCase();
+    const filtered = all.filter(r => { if(fd && new Date(r.timestamp).toISOString().slice(0,10)!==fd) return false; if(fe && !(r.email.toLowerCase().includes(fe) || r.name.toLowerCase().includes(fe))) return false; return true; });
+    if(filtered.length===0){ attendanceTableBody.innerHTML = '<tr><td colspan="5" class="muted">No records</td></tr>'; return; }
+    attendanceTableBody.innerHTML = filtered.map(r => `
+      <tr>
+        <td><strong>${escapeHtml(r.name)}</strong><div class="muted">${escapeHtml(r.email)}</div></td>
+        <td>${r.dateStr}</td><td>${r.timeStr}</td>
+        <td><img src="${r.photoBase64}" class="thumb" alt="photo" /></td><td>${r.status}</td>
+      </tr>
+    `).join('');
+  }
+  applyFilter.addEventListener('click', ()=> renderAttendanceTable());
+  clearFilter.addEventListener('click', ()=> { filterDate.value=''; filterEmp.value=''; renderAttendanceTable(); });
+  exportBtn.addEventListener('click', ()=> {
+    const data = getAttendance(); const blob = new Blob([JSON.stringify(data,null,2)],{type:'application/json'}); const url = URL.createObjectURL(blob);
+    const a = document.createElement('a'); a.href = url; a.download = 'attendance_export.json'; a.click(); URL.revokeObjectURL(url);
+  });
+  clearAllBtn.addEventListener('click', ()=> { if(!confirm('Delete ALL attendance records?')) return; saveAttendance([]); renderAttendanceTable(); renderMyRecords(); alert('Cleared'); });
+
+  /* ---------------------------
+     Billing
+     --------------------------- */
+  function renderBillingTable(){
+    const arr = getBilling().slice().sort((a,b)=>new Date(b.timestamp)-new Date(a.timestamp));
+    billingTableBody.innerHTML = arr.length ? arr.map(r=>`<tr><td>${r.dateStr}</td><td>${r.type}</td><td>${r.amount.toFixed(2)}</td><td>${escapeHtml(r.desc||'')}</td></tr>`).join('') : '<tr><td colspan="4" class="muted">No billing entries</td></tr>';
+    computeTotals(arr);
+  }
+  function computeTotals(records){
+    const today = new Date().toISOString().slice(0,10), month = new Date().toISOString().slice(0,7);
+    let tToday=0,tMonth=0;
+    records.forEach(r=>{ if(r.dateStr && (new Date(r.dateStr).toISOString().slice(0,10)===today)) tToday += (r.type==='income'?r.amount:-r.amount); if(r.dateStr && (new Date(r.dateStr).toISOString().slice(0,7)===month)) tMonth += (r.type==='income'?r.amount:-r.amount); });
+    totalTodayEl.textContent = tToday.toFixed(2); totalMonthEl.textContent = tMonth.toFixed(2);
+  }
+  addBillBtn.addEventListener('click', ()=> {
+    const date = billDate.value, amount = parseFloat(billAmount.value), desc = billDesc.value.trim(), type = billType.value;
+    if(!date || isNaN(amount)){ alert('Enter valid date and amount'); return; }
+    const entry = { id: uid(), dateStr: date, amount, type, desc, timestamp: new Date().toISOString() };
+    const arr = getBilling(); arr.push(entry); saveBilling(arr);
+    billDate.value=''; billAmount.value=''; billDesc.value=''; renderBillingTable();
+  });
+  clearBillsBtn.addEventListener('click', ()=> { if(confirm('Clear all billing entries?')){ saveBilling([]); renderBillingTable(); } });
+
+  /* ---------------------------
+     Utilities
+     --------------------------- */
+  function escapeHtml(s){ if(!s) return ''; return s.replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+
+  /* ---------------------------
+     Init
+     --------------------------- */
+  function init(){
+    seedUsersIfNeeded(); renderUsersList();
+    if(localStorage.getItem('attendanceRecords')===null) saveAttendance([]); if(localStorage.getItem('billingRecords')===null) saveBilling([]);
+    renderCurrentUser(); showView('login'); renderAttendanceTable(); renderBillingTable();
+    billDate.value = new Date().toISOString().slice(0,10);
+    // ensure manage users hidden until admin logs in
+    if(manageUsersDiv) manageUsersDiv.style.display = 'none';
+  }
+  window.addEventListener('beforeunload', ()=> { if(stream) stopCamera(); });
+
+  // start
+  init();
+  </script>
+</body>
+</html>
